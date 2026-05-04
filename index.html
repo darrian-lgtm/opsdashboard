@@ -1,0 +1,1397 @@
+<!doctype html>
+<script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Jfa Operations Dashboard",
+  "schemaVersion": 1,
+  "description": "Live JFA operations dashboard combining Lightspeed Daily Digest emails (Net Sales, Covers, Discounts, Voids, Weather) with the JFA Weekly Management Dashboard Google Sheet. Refreshes from Gmail and Drive on every open.",
+  "mcpTools": [
+    "mcp__d6da4a71-6786-4f6c-9935-509c6a9021c6__search_threads",
+    "mcp__7b9ba45a-1e3e-44e0-8313-26464fc99381__read_file_content",
+    "mcp__0d61dbbb-d81b-4015-8d63-91291b53d41a__list_events"
+  ],
+  "mcpServerNames": [
+    "Gmail",
+    "Google Drive",
+    "Google Calendar"
+  ]
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>JFA Operations Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/theme/mermaid.min.css" integrity="sha384-jZvDSsmGB9oGGT/4l9bHXGoAv1OxvG/cFmSo0dZaSqmBgvQTKDBFAMftlXTmMbNW" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/gridjs.umd.js" integrity="sha384-/XXDzxe4FsGiAe50i/u9pY/Vy/uX654MHB1xoc1BJNnH1WXHhqHga9g3q5tF4gj7" crossorigin="anonymous"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f5f5f7; --surface: #ffffff; --surface-2: #fafafc; --input-bg: #f2f2f5;
+  --text: #1d1d1f; --text-2: #6e6e73; --text-3: #aeaeb2; --divider: #e8e8ed;
+  --accent: #008DB9; --accent-tint: rgba(0,141,185,0.10); --accent-hover: #006e91;
+  --good: #0f9d4f; --good-bg: rgba(48,209,88,0.14);
+  --warn: #c56900; --warn-bg: rgba(255,149,0,0.14);
+  --bad: #d93025;  --bad-bg: rgba(255,59,48,0.14);
+  --neutral: #6e6e73; --neutral-bg: rgba(142,142,147,0.16);
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-hover: 0 4px 14px rgba(0,0,0,0.06);
+  --shadow-hero: 0 16px 40px rgba(0,0,0,0.12);
+  --r-card: 14px; --r-hero: 22px; --r-input: 9px;
+}
+* { box-sizing: border-box; }
+html, body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.5; font-feature-settings: "tnum" 1; }
+h1, h2, h3, h4 { margin: 0; font-weight: 700; letter-spacing: -0.018em; color: var(--text); }
+code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; background: var(--input-bg); padding: 1px 6px; border-radius: 5px; }
+
+.header { position: sticky; top: 0; z-index: 100; background: rgba(245,245,247,0.78); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--divider); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .logo { width: 10px; height: 10px; background: var(--accent); border-radius: 50%; font-size: 0; color: transparent; flex-shrink: 0; }
+.brand h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.brand .sub { display: none; }
+.header-actions { display: flex; align-items: center; gap: 14px; }
+.status { font-size: 12px; color: var(--text-3); }
+.refresh-btn { background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 8px 18px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s ease; }
+.refresh-btn:hover { background: var(--accent-hover); }
+.refresh-btn:disabled { opacity: 0.5; cursor: wait; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+.section { margin-bottom: 28px; }
+
+.section.hero { position: relative; margin: 0 0 28px; padding: 26px 26px 22px; border-radius: var(--r-hero); background: linear-gradient(135deg, #002838 0%, #008DB9 75%, #00a9d6 100%); color: #fff; box-shadow: var(--shadow-hero); overflow: hidden; }
+.section.hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(circle at 88% 8%, rgba(255,255,255,0.20), transparent 42%), radial-gradient(circle at 8% 92%, rgba(0,0,0,0.28), transparent 50%); }
+.section.hero > * { position: relative; }
+.hero-eyebrow { display: inline-block; background: rgba(255,255,255,0.96); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 11px; border-radius: 999px; margin-bottom: 12px; }
+.section.hero .section-title { border-bottom: none; padding-bottom: 0; margin-bottom: 14px; align-items: center; }
+.section.hero .section-title h2 { font-size: 28px; letter-spacing: -0.02em; color: #fff; }
+.section.hero .section-title .meta { color: rgba(255,255,255,0.72); }
+
+.section-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; padding-bottom: 0; border-bottom: none; }
+.section-title h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.018em; }
+.section-title .meta { font-size: 12px; color: var(--text-3); font-weight: 500; text-transform: none; letter-spacing: 0; }
+
+.controls-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; font-size:12px; color: var(--text-2); }
+.controls-row label { font-size: 12px; color: var(--text-2); text-transform: none; letter-spacing: 0; font-weight: 500; }
+.controls-row input[type=number] { width: 64px; padding: 6px 10px; background: var(--input-bg); color: var(--text); border: none; border-radius: var(--r-input); font: inherit; font-size: 13px; outline: none; font-variant-numeric: tabular-nums; }
+.controls-row input[type=number]:focus { box-shadow: 0 0 0 2px var(--accent); }
+.controls-row .sep { width: 1px; height: 18px; background: rgba(255,255,255,0.18); margin: 0 6px; }
+.section.hero .controls-row, .section.hero .controls-row label { color: rgba(255,255,255,0.85); }
+.section.hero .controls-row input[type=number] { background: rgba(255,255,255,0.18); color: #fff; }
+.section.hero .controls-row input[type=number]:focus { box-shadow: 0 0 0 2px rgba(255,255,255,0.6); }
+.section.hero .controls-row span { color: rgba(255,255,255,0.6) !important; }
+
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--r-card); padding: 16px 18px; box-shadow: var(--shadow-card); transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
+.kpi:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+.kpi.active { border: 1.5px solid var(--accent); background: #fbfeff; }
+.kpi .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.kpi.good .label::before, .kpi.warn .label::before, .kpi.bad .label::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
+.kpi.good .label::before { background: var(--good); }
+.kpi.warn .label::before { background: var(--warn); }
+.kpi.bad  .label::before { background: var(--bad); }
+.kpi .value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; color: var(--text); font-variant-numeric: tabular-nums; }
+.kpi .value.small { font-size: 22px; }
+.kpi .delta { font-size: 12px; margin-top: 6px; color: var(--text-3); }
+.kpi .delta.up { color: var(--good); }
+.kpi .delta.down { color: var(--bad); }
+.section.hero .kpi, .kpi.dark { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: none; }
+.section.hero .kpi:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+.section.hero .kpi .label, .kpi.dark .label { color: rgba(255,255,255,0.72); }
+.section.hero .kpi .value, .kpi.dark .value { color: #fff; }
+.section.hero .kpi .delta, .kpi.dark .delta { color: rgba(255,255,255,0.65); }
+.section.hero .kpi .value.good { color: #6df0a0; }
+.section.hero .kpi .value.warn { color: #ffc680; }
+.section.hero .kpi .value.bad  { color: #ff8a80; }
+
+.banner { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--r-card); padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: var(--text); box-shadow: var(--shadow-card); }
+.banner .when { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.banner .featured { font-size: 13px; color: var(--accent); font-weight: 600; margin-top: 4px; }
+.banner .weather { font-size: 13px; color: var(--accent); font-weight: 500; }
+.banner > div > .lbl { color: var(--text-2) !important; font-size: 11px !important; letter-spacing: 0.06em !important; font-weight: 600 !important; text-transform: uppercase; }
+
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.charts-grid.three { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+@media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+.chart-card { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--r-card); padding: 18px; box-shadow: var(--shadow-card); }
+.chart-card h3 { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2); margin-bottom: 12px; }
+.chart-wrap { position: relative; height: 280px; }
+.chart-wrap.tall { height: 340px; }
+.section.hero .chart-card { background: rgba(0,0,0,0.18) !important; border: 1px solid rgba(255,255,255,0.10) !important; box-shadow: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.section.hero .chart-card h3 { color: rgba(255,255,255,0.85) !important; }
+
+.notice { background: var(--accent-tint); color: var(--text); border-left: 3px solid var(--accent); border-radius: var(--r-card); padding: 12px 14px; font-size: 13px; margin-bottom: 12px; }
+.error-box { background: var(--bad-bg); color: #80211b; border-left: 3px solid var(--bad); border-radius: var(--r-card); padding: 12px 14px; font-size: 13px; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.sheet-block { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--r-card); padding: 18px; box-shadow: var(--shadow-card); }
+.sheet-block pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-wrap: break-word; max-height: 520px; overflow: auto; background: var(--surface-2); padding: 12px; border: 1px solid var(--divider); border-radius: var(--r-input); margin: 0; color: var(--text); }
+.sheet-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.sheet-table th, .sheet-table td { border: none; border-bottom: 1px solid var(--divider); padding: 10px 12px; text-align: left; vertical-align: top; color: var(--text); }
+.sheet-table th { background: var(--surface-2); color: var(--text-2); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.sheet-table tr:hover td { background: var(--surface-2); }
+.sheet-table tr:nth-child(even) td { background: transparent; }
+.sheet-table tr:last-child td { border-bottom: none; }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.tab { background: var(--surface); border: 1px solid var(--divider); border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-2); cursor: pointer; transition: all 0.15s ease; }
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.gridjs-wrapper { box-shadow: none !important; border: 1px solid var(--divider) !important; border-radius: var(--r-card) !important; overflow: hidden; }
+.gridjs-table { font-family: inherit !important; font-size: 13px !important; font-variant-numeric: tabular-nums; width: 100% !important; }
+.gridjs-th, th.gridjs-th { background: var(--surface-2) !important; color: var(--text-2) !important; font-size: 11px !important; font-weight: 600 !important; letter-spacing: 0.06em !important; text-transform: uppercase !important; padding: 12px 14px !important; border-bottom: 1px solid var(--divider) !important; border-right: none !important; }
+.gridjs-td, td.gridjs-td { padding: 14px !important; border-bottom: 1px solid var(--divider) !important; border-right: none !important; color: var(--text) !important; background: var(--surface) !important; }
+.gridjs-tr:hover .gridjs-td { background: var(--surface-2) !important; }
+.gridjs-tr:last-child .gridjs-td { border-bottom: none !important; }
+.gridjs-search { padding: 12px !important; background: var(--surface) !important; }
+.gridjs-search-input, input.gridjs-input.gridjs-search-input { background: var(--input-bg) !important; border: none !important; border-radius: var(--r-input) !important; padding: 8px 12px !important; font-size: 13px !important; font-family: inherit !important; color: var(--text) !important; width: 260px !important; }
+.gridjs-search-input:focus { box-shadow: 0 0 0 2px var(--accent) !important; outline: none !important; }
+.gridjs-pagination { background: var(--surface) !important; padding: 10px 12px !important; border-top: 1px solid var(--divider) !important; color: var(--text-2) !important; }
+.gridjs-pagination .gridjs-pages button { border: none !important; background: transparent !important; color: var(--text-2) !important; border-radius: 999px !important; font-family: inherit !important; padding: 6px 10px !important; min-width: 30px !important; }
+.gridjs-pagination .gridjs-pages button:hover { background: var(--input-bg) !important; }
+.gridjs-pagination .gridjs-pages button.gridjs-currentPage { background: var(--accent) !important; color: #fff !important; }
+.gridjs-summary { color: var(--text-2) !important; font-size: 12px !important; }
+button.gridjs-sort { background: transparent !important; }
+
+.flag-pill { display: inline-flex; align-items: center; padding: 3px 10px 3px 8px; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; border-radius: 999px; font-family: inherit; }
+.flag-pill::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; }
+.flag-watch { background: var(--warn-bg); color: var(--warn); }
+.flag-watch::before { background: var(--warn); }
+.flag-risk  { background: var(--bad-bg); color: var(--bad); }
+.flag-risk::before { background: var(--bad); }
+.flag-none  { background: var(--neutral-bg); color: var(--neutral); }
+.flag-none::before { background: var(--neutral); }
+.flag-good  { background: var(--good-bg); color: var(--good); }
+.flag-good::before { background: var(--good); }
+
+.bar-cell { display: inline-block; width: 100%; min-width: 70px; height: 6px; background: var(--divider); border-radius: 999px; position: relative; overflow: hidden; vertical-align: middle; }
+.bar-cell > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.bar-cell.over > i { background: var(--good); }
+.bar-cell.low > i { background: var(--bad); }
+
+.weekend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.weekend-card { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--r-card); padding: 16px; box-shadow: var(--shadow-card); transition: transform 0.15s ease, box-shadow 0.15s ease; border-left: 3px solid var(--accent); }
+.weekend-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+.weekend-card.good { border-left-color: var(--good); }
+.weekend-card.warn { border-left-color: var(--warn); }
+.weekend-card.bad  { border-left-color: var(--bad); }
+.weekend-card h4 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; }
+.weekend-card .sub { font-size: 13px; color: var(--text-2); font-weight: 500; margin-bottom: 12px; text-transform: none; letter-spacing: 0; line-height: 1.3; }
+.weekend-card .net { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin-bottom: 8px; font-variant-numeric: tabular-nums; color: var(--text); }
+.weekend-card .net.good { color: var(--good); }
+.weekend-card .net.bad  { color: var(--bad); }
+.weekend-card .lines { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.weekend-card .lines div { display: flex; justify-content: space-between; padding: 2px 0; }
+.weekend-card .lines .pos { color: var(--text-2); }
+.weekend-card .lines .neg { color: var(--bad); }
+.weekend-card .lines .muted { color: var(--text-3); font-style: italic; }
+.weekend-card .lines .indent { padding-left: 10px; color: var(--text-3); font-size: 11px; }
+.weekend-card .lines .indent .name { color: var(--text-3); }
+.weekend-card .stats-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider); }
+.weekend-card .stat-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.stat-chip::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; }
+.stat-chip.good { background: var(--good-bg); color: var(--good); }
+.stat-chip.good::before { background: var(--good); }
+.stat-chip.warn { background: var(--warn-bg); color: var(--warn); }
+.stat-chip.warn::before { background: var(--warn); }
+.stat-chip.bad { background: var(--bad-bg); color: var(--bad); }
+.stat-chip.bad::before { background: var(--bad); }
+.stat-chip.neutral { background: var(--neutral-bg); color: var(--neutral); }
+.stat-chip.neutral::before { background: var(--neutral); }
+.weekend-card .margin-row { font-size: 12px; color: var(--text-2); margin-top: 8px; }
+
+.footer-note { text-align: center; font-size: 12px; color: var(--text-3); padding: 24px 0; letter-spacing: 0; text-transform: none; }
+
+@media (max-width: 560px) {
+  main { padding: 16px; }
+  .header { padding: 12px 16px; }
+  .section.hero { padding: 20px 18px 18px; border-radius: 16px; }
+  .section.hero .section-title h2 { font-size: 22px; }
+  .section-title h2 { font-size: 18px; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi .value { font-size: 22px; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .weekend-grid { grid-template-columns: 1fr; }
+  .gridjs-search-input { width: 100% !important; }
+  .banner .when { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="brand">
+    <div class="logo">JF</div>
+    <div><h1>Jazz Forum Arts</h1><div class="sub">Operations Dashboard</div></div>
+  </div>
+  <div class="header-actions">
+    <span class="status" id="status">Loading…</span>
+    <button class="refresh-btn" id="refresh-btn">Refresh</button>
+  </div>
+</header>
+
+<main>
+
+  <section class="section hero" id="ytd-section">
+    <div class="hero-eyebrow">Year in Review</div>
+    <div class="section-title">
+      <h2>Year-to-Date Club Health</h2>
+      <span class="meta" id="ytd-meta">—</span>
+    </div>
+    <div class="controls-row">
+      <label for="food-cost-pct">Food cost %</label>
+      <input type="number" id="food-cost-pct" min="0" max="100" step="1" value="33">
+      <span style="margin-right:14px">% of F&amp;B</span>
+      <span class="sep"></span>
+      <label for="sound-rate">Sound / wk $</label>
+      <input type="number" id="sound-rate" min="0" step="50" value="600">
+      <span style="margin-right:14px">flat per weekend</span>
+      <span class="sep"></span>
+      <label for="chef-weekly">Chef / wk $</label>
+      <input type="number" id="chef-weekly" min="0" step="50" value="1635">
+      <span style="margin-right:14px">salary allocation ($85k/yr)</span>
+      <span class="sep"></span>
+      <label for="labor-target-pct">Labor target %</label>
+      <input type="number" id="labor-target-pct" min="0" max="100" step="1" value="25">
+      <span style="margin-right:14px">≤ this % of F&amp;B</span>
+      <span class="sep"></span>
+      <label for="margin-target-pct">Margin target %</label>
+      <input type="number" id="margin-target-pct" min="0" max="100" step="1" value="35">
+      <span>≥ this % of gross</span>
+    </div>
+    <div class="kpi-grid" id="ytd-kpis"></div>
+    <div class="charts-grid" style="margin-top:16px">
+      <div class="chart-card">
+        <h3>Monthly Net (YTD)</h3>
+        <div class="chart-wrap"><canvas id="chart-ytd-monthly"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Top &amp; Bottom Artists by Net <span style="color:rgba(255,255,255,0.55);font-weight:400;margin-left:6px">hover any row</span></h3>
+        <div class="chart-wrap tall"><canvas id="chart-ytd-artists"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-title">
+      <h2>Weekend Health Tracker</h2>
+      <span class="meta" id="wk-meta">Fri / Sat / Sun</span>
+    </div>
+    <div class="notice" id="wk-empty" style="display:none">No completed weekends yet — once Friday/Saturday/Sunday shows are logged in the Events Log, they'll appear here.</div>
+    <div class="weekend-grid" id="weekend-grid"></div>
+    <div class="charts-grid three" style="margin-top:16px">
+      <div class="chart-card">
+        <h3>Weekend Net Over Time</h3>
+        <div class="chart-wrap"><canvas id="chart-weekend"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Margin % by Weekend <span style="color:var(--text-3);font-weight:400;margin-left:6px">vs target</span></h3>
+        <div class="chart-wrap"><canvas id="chart-margin-pct"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Labor % by Weekend <span style="color:var(--text-3);font-weight:400;margin-left:6px">vs target (incl chef)</span></h3>
+        <div class="chart-wrap"><canvas id="chart-labor-pct"></canvas></div>
+      </div>
+    </div>
+    <div id="weekend-table" style="margin-top:16px"></div>
+    <div class="notice" style="margin-top:12px"><strong>Note:</strong> Education programs (Jitterbugs, Student Ensemble) are excluded from these metrics. <strong>How net is computed:</strong> Estimated ticket revenue plus F&amp;B sales from the Events Log, minus food cost (% above), artist fees per engagement (<code>Musician Fee</code> column; falls back to calendar Fee), hourly labor (<code>Labor Costs</code> column), chef salary (flat per weekend), and sound (flat per weekend). <strong>Labor %</strong> = (hourly labor + chef) ÷ F&amp;B. <strong>Margin %</strong> = net ÷ gross. Doesn't include rent, utilities, marketing, or admin overhead.</div>
+  </section>
+
+  <section class="section">
+    <div class="banner">
+      <div>
+        <div class="when" id="latest-when">—</div>
+        <div class="featured" id="latest-featured" style="display:none"></div>
+        <div class="lbl">Latest Lightspeed digest</div>
+      </div>
+      <div class="weather" id="latest-weather">—</div>
+    </div>
+    <div style="margin-top:14px" class="kpi-grid">
+      <div class="kpi"><div class="label">Net Sales</div><div class="value" id="kpi-sales">—</div><div class="delta" id="kpi-sales-delta">vs last 5 same-day avg</div></div>
+      <div class="kpi"><div class="label">Total Covers</div><div class="value" id="kpi-covers">—</div><div class="delta" id="kpi-covers-delta">vs last 5 same-day avg</div></div>
+      <div class="kpi"><div class="label">Avg Ticket</div><div class="value" id="kpi-avg">—</div><div class="delta">net sales ÷ covers</div></div>
+      <div class="kpi"><div class="label">Discounts %</div><div class="value" id="kpi-disc">—</div><div class="delta">% of gross</div></div>
+      <div class="kpi"><div class="label">Voids</div><div class="value" id="kpi-voids">—</div><div class="delta">item count</div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><h2>POS Sales Trends</h2><span class="meta">From Daily Digest emails</span></div>
+    <div class="charts-grid">
+      <div class="chart-card"><h3>Net Sales Over Time</h3><div class="chart-wrap"><canvas id="chart-trend"></canvas></div></div>
+      <div class="chart-card"><h3>Average by Day of Week</h3><div class="chart-wrap"><canvas id="chart-dow"></canvas></div></div>
+      <div class="chart-card"><h3>Total Covers Over Time</h3><div class="chart-wrap"><canvas id="chart-covers"></canvas></div></div>
+      <div class="chart-card"><h3>Discounts % Over Time</h3><div class="chart-wrap"><canvas id="chart-disc"></canvas></div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><h2>Show &amp; Ticket Performance</h2><span class="meta" id="shows-meta">From Events Log</span></div>
+    <div id="shows-empty" class="notice" style="display:none">Couldn't find an Events Log table in the sheet.</div>
+    <div class="kpi-grid" id="shows-kpis" style="margin-bottom:16px">
+      <div class="kpi good"><div class="label">Avg Sell-Through (last 14d)</div><div class="value" id="kpi-st">—</div><div class="delta" id="kpi-st-detail">paid + comp ÷ capacity</div></div>
+      <div class="kpi"><div class="label">Est. Ticket Revenue (last 30d)</div><div class="value" id="kpi-rev">—</div><div class="delta">capacity × price × % value</div></div>
+      <div class="kpi"><div class="label">Shows in last 30d</div><div class="value" id="kpi-show-count">—</div><div class="delta" id="kpi-show-count-detail">all events</div></div>
+      <div class="kpi warn"><div class="label">On Watch / At Risk</div><div class="value small" id="kpi-watch">—</div><div class="delta" id="kpi-watch-detail">flagged events</div></div>
+    </div>
+    <div class="charts-grid" style="margin-bottom:16px">
+      <div class="chart-card"><h3>Tickets Sold per Show (recent)</h3><div class="chart-wrap"><canvas id="chart-tix"></canvas></div></div>
+      <div class="chart-card"><h3>Sell-Through % Over Time</h3><div class="chart-wrap"><canvas id="chart-st"></canvas></div></div>
+      <div class="chart-card"><h3>Est. Ticket Revenue by Week</h3><div class="chart-wrap"><canvas id="chart-rev"></canvas></div></div>
+      <div class="chart-card"><h3>Avg Sell-Through by Day of Week</h3><div class="chart-wrap"><canvas id="chart-st-dow"></canvas></div></div>
+    </div>
+    <div class="chart-card"><h3 style="margin-bottom:10px">All Shows</h3><div id="shows-table"></div></div>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><h2>Artist Performance</h2><span class="meta" id="artists-meta">YTD per-artist roll-up</span></div>
+    <div id="artists-table"></div>
+    <div class="notice" style="margin-top:12px">Each row is one artist, summing all their YTD engagements at the club. Net per engagement uses the same cost stack as Weekend Health (food cost %, musician fee, labor, sound, chef). F&amp;B/Night = total F&amp;B revenue from their nights ÷ distinct service nights.</div>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><h2>Daily Digest Log</h2><span class="meta" id="log-meta">All available emails</span></div>
+    <div id="digest-table"></div>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><h2>Weekly Management Dashboard</h2><span class="meta" id="sheet-meta">Live from Google Sheets</span></div>
+    <div class="tabs" id="sheet-tabs"></div>
+    <div id="sheet-content" class="sheet-block"><span class="spinner"></span> Loading sheet…</div>
+  </section>
+
+  <div class="footer-note">Jazz Forum Arts • Tarrytown, NY • Live data refreshes on open</div>
+</main>
+
+<script>
+const SHEET_ID = '1EUJXQdEayn2S1s2ggbsklMYZgWb-Oztw-roMnXz7bT8';
+const BOOKINGS_CAL = 'c_6ecaa10ddd78913f3b1bf6ecaee4661d7d05c4735818bf0777496ce4fdce6d02@group.calendar.google.com';
+const GMAIL_QUERY = 'subject:"Daily Digest for Jazz Forum"';
+const MAX_PAGES = 8, PAGE_SIZE = 50;
+const YEAR = new Date().getFullYear();
+const UTC_DATE_OPTS = { month: 'short', day: 'numeric', timeZone: 'UTC' };
+
+const NON_SHOW_PATTERNS = [/jitterbug/i, /student\s+ensemble/i];
+function isShowEvent(name) {
+  if (!name) return false;
+  for (const p of NON_SHOW_PATTERNS) if (p.test(name)) return false;
+  return true;
+}
+
+const $ = (id) => document.getElementById(id);
+const setStatus = (txt) => $('status').textContent = txt;
+let chartTrend, chartDow, chartCovers, chartDisc;
+let chartTix, chartST, chartRev, chartSTDow;
+let chartYtdMonthly, chartYtdArtists, chartWeekend, chartLaborPct, chartMarginPct;
+let SHOWS = [], BOOKINGS = [], EXCLUDED_COUNT = 0;
+
+const TT_LIGHT = {
+  enabled: true, backgroundColor: '#ffffff',
+  titleColor: '#1d1d1f', bodyColor: '#1d1d1f',
+  borderColor: '#e8e8ed', borderWidth: 1,
+  padding: 10, cornerRadius: 9,
+  titleFont: { size: 12, weight: '700' }, bodyFont: { size: 13, weight: '500' },
+  displayColors: true, boxPadding: 6, usePointStyle: true, caretSize: 6,
+};
+
+function fmtMoney(n) { if (n == null || isNaN(n)) return '—'; return (n<0?'-':'') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US'); }
+function fmtMoneyK(n) { if (n == null || isNaN(n)) return '—'; if (Math.abs(n) >= 1000) return (n<0?'-':'') + '$' + (Math.abs(n)/1000).toFixed(1) + 'k'; return fmtMoney(n); }
+function fmtNum(n, d=0) { if (n == null || isNaN(n)) return '—'; return Number(n).toLocaleString('en-US', { maximumFractionDigits: d }); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch])); }
+function safeJson(s) { try { return JSON.parse(s); } catch { return null; } }
+function todayIso() { return new Date().toISOString().slice(0,10); }
+function isoOfDate(d) { return d.toISOString().slice(0,10); }
+
+function laborHealth(pct, target) {
+  if (pct == null) return 'neutral';
+  if (pct <= target) return 'good';
+  if (pct <= target + 5) return 'warn';
+  return 'bad';
+}
+function marginHealth(pct, target) {
+  if (pct == null) return 'neutral';
+  if (pct >= target) return 'good';
+  if (pct >= target - 15) return 'warn';
+  return 'bad';
+}
+
+function artistsForDate(dateIso, shows) {
+  if (!dateIso) return [];
+  const matches = shows.filter(s => s.dateIso === dateIso && s.name);
+  return [...new Set(matches.map(s => s.name))];
+}
+
+function normName(s) {
+  if (!s) return '';
+  return s.toLowerCase()
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/['']s?\b/g, '')
+    .replace(/\b(quartet|quintet|trio|sextet|septet|octet|big band|orchestra|ensemble|band|group|the|jr|sr|ii|iii|featuring|feat\.?|w\/|with|presents|@|at)\b/gi, ' ')
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function nameMatches(a, b) {
+  const na = normName(a), nb = normName(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.includes(nb) || nb.includes(na)) return true;
+  const ta = new Set(na.split(' ').filter(t => t.length >= 3));
+  const tb = new Set(nb.split(' ').filter(t => t.length >= 3));
+  let overlap = 0;
+  for (const t of ta) if (tb.has(t)) overlap++;
+  if (overlap >= 2) return true;
+  if (ta.size === 1 && tb.size === 1 && [...ta][0] === [...tb][0]) return true;
+  return false;
+}
+
+function parseDigestSnippet(snippet, subject, dateIso) {
+  if (!snippet) return null;
+  const out = { subject, dateIso };
+  const dowMatch = snippet.match(/(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),\s+([A-Z][a-z]+\s+\d+\s+\d{4})/);
+  if (dowMatch) { out.dayOfWeek = dowMatch[1]; out.dateLabel = dowMatch[2]; }
+  const wMatch = snippet.match(/(\d+)[º°]\s*\/\s*(\d+)[º°]/);
+  if (wMatch) { out.hi = +wMatch[1]; out.lo = +wMatch[2]; }
+  const sMatch = snippet.match(/\$([\d,]+(?:\.\d+)?)\s+Net\s+sales/i);
+  if (sMatch) out.netSales = parseFloat(sMatch[1].replace(/,/g, ''));
+  const dMatch = snippet.match(/([\d.]+)\s+Discounts\s*\(%\)/i);
+  if (dMatch) out.discountPct = parseFloat(dMatch[1]);
+  const vMatch = snippet.match(/(\d+)\s+Voids/i);
+  if (vMatch) out.voids = parseInt(vMatch[1], 10);
+  const cMatch = snippet.match(/(\d+)\s+Total\s+Covers/i);
+  if (cMatch) out.totalCovers = parseInt(cMatch[1], 10);
+  return out;
+}
+
+function parseSheetBlocks(text) {
+  const lines = text.split(/\r?\n/);
+  const blocks = []; let pipeRows = []; let inPipeTable = false; let textBuf = []; let textTitle = null;
+  const flushPipe = () => { if (pipeRows.length) blocks.push({ title: 'Table', rows: pipeRows.slice() }); pipeRows = []; inPipeTable = false; };
+  const pushText = () => { const rows = textBuf.filter(l => l.trim() !== '').map(l => [l]); if (rows.length) blocks.push({ title: textTitle || 'Notes', rows }); textBuf = []; textTitle = null; };
+  for (const raw of lines) {
+    const line = raw.replace(/ /g, ' ');
+    const trimmed = line.trim();
+    const isPipeRow = /^\s*\|.*\|\s*$/.test(line);
+    const isPipeSep = /^\s*\|?\s*[:\- ]+\s*(\|\s*[:\- ]+\s*)+\|?\s*$/.test(line);
+    if (isPipeRow && !isPipeSep) {
+      if (textBuf.length) pushText();
+      const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+      pipeRows.push(cells); inPipeTable = true; continue;
+    }
+    if (isPipeSep) continue;
+    if (inPipeTable) flushPipe();
+    const hMatch = trimmed.match(/^(?:#{1,6}|\*\*)\s*(.+?)\s*(?:\*\*)?$/);
+    if (hMatch && hMatch[1].length < 80) { if (textBuf.length) pushText(); textTitle = hMatch[1]; continue; }
+    if (trimmed === '') { if (textBuf.length) pushText(); continue; }
+    textBuf.push(line);
+  }
+  if (inPipeTable) flushPipe();
+  if (textBuf.length) pushText();
+  for (const b of blocks) {
+    if (b.title === 'Table' || b.title === 'Sheet' || b.title === 'Notes') {
+      const head = (b.rows[0] || []).join(' ').toLowerCase();
+      if (head.includes('event date') && head.includes('tickets sold')) b.title = 'Events Log';
+      else if (head.includes('week of')) b.title = 'Weekly Summary';
+      else if (head.includes('dept') || head.includes('department')) b.title = 'Dept Pulse';
+      else if (head.includes('pipeline')) b.title = 'Pipeline';
+      else if (b.rows.length > 1) b.title = (b.rows[0][0] || 'Table').slice(0,40);
+    }
+  }
+  return blocks;
+}
+
+function parseEventsLog(blocks) {
+  const block = blocks.find(b => b.title === 'Events Log');
+  if (!block || block.rows.length < 2) return { shows: [], excluded: 0 };
+  const header = block.rows[0].map(h => h.toLowerCase());
+  const findCol = (...needles) => { for (let i = 0; i < header.length; i++) for (const n of needles) if (header[i].includes(n)) return i; return -1; };
+  const cDate = findCol('event date','date'),
+        cName = findCol('event name','show name','artist name','performer name'),
+        cDay = findCol('day'), cTime = findCol('event time','time'),
+        cCap = findCol('capacity'),
+        cFee = findCol('musician fee', 'artist fee', 'fee'),
+        cPrice = findCol('ticket price','price'),
+        cSold = findCol('tickets sold','attendance','sold'),
+        cPctSold = findCol('% sold','pct sold'), cPctVal = findCol('% value','pct value'),
+        cChild = findCol('child','student'), cComp = findCol('comp'),
+        cMember = findCol('member'), cDisc = findCol('discount'),
+        cFB = findCol('food','f&b','f/b','food/bev'),
+        cLabor = findCol('labor cost', 'labor', 'staff cost', 'payroll'),
+        cFlag = findCol('risk','flag'), cNotes = findCol('notes');
+  const num = (s) => { if (!s) return null; const n = parseFloat(String(s).replace(/[$,%\s]/g,'')); return isNaN(n)?null:n; };
+  const out = [];
+  let excluded = 0;
+  for (let i = 1; i < block.rows.length; i++) {
+    const r = block.rows[i];
+    if (!r || r.every(c => !c)) continue;
+    const get = (idx) => idx >= 0 ? (r[idx] ?? '').trim() : '';
+    const dateRaw = get(cDate);
+    if (!dateRaw) continue;
+    const name = get(cName);
+    if (!isShowEvent(name)) { excluded++; continue; }
+    const iso = toIsoDate(dateRaw);
+    const cap = num(get(cCap));
+    const price = num(get(cPrice));
+    const pctVal = num(get(cPctVal));
+    const sold = num(get(cSold));
+    const comp = num(get(cComp));
+    const member = num(get(cMember));
+    let estRev = null;
+    let estRevSource = null;
+    if (cap != null && price != null && pctVal != null && pctVal > 0) {
+      estRev = cap * price * (pctVal / 100);
+      estRevSource = 'pctValue';
+    } else if (sold != null && price != null) {
+      estRev = Math.max(0, sold - (comp || 0) - (member || 0)) * price;
+      estRevSource = 'fallback';
+    }
+    out.push({ dateIso: iso, dateRaw, name, day: get(cDay), time: get(cTime),
+      capacity: cap, price, sold,
+      pctSold: num(get(cPctSold)), pctValue: pctVal,
+      child: num(get(cChild)), comp, member, disc: num(get(cDisc)),
+      fb: num(get(cFB)),
+      musicianFee: num(get(cFee)),
+      laborCost: num(get(cLabor)),
+      flag: get(cFlag), notes: get(cNotes), estRev, estRevSource });
+  }
+  return { shows: out, excluded };
+}
+
+function toIsoDate(s) {
+  if (!s) return '';
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) { let [_, mo, d, y] = m; if (y.length === 2) y = '20' + y; return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return d.toISOString().slice(0,10);
+  return s;
+}
+
+function stripHtml(s) { return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\s+/g,' ').trim(); }
+function parseFee(text) {
+  if (!text) return null;
+  const t = stripHtml(text);
+  const m = t.match(/(?:artist\s+|musician\s+)?fee\s*[:\-]?\s*\$([\d,]+(?:\.\d+)?)/i);
+  return m ? parseFloat(m[1].replace(/,/g,'')) : null;
+}
+function parseBookings(events) {
+  const out = [];
+  for (const e of events) {
+    const fee = parseFee(e.description) ?? null;
+    const startIso = (e.start?.date || (e.start?.dateTime || '').slice(0,10));
+    const endRawIso = (e.end?.date || (e.end?.dateTime || '').slice(0,10));
+    let endIso = endRawIso;
+    if (e.end?.date && endRawIso) {
+      const d = new Date(endRawIso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
+      endIso = isoOfDate(d);
+    }
+    out.push({ id: e.id, summary: e.summary || '', startIso, endIso, fee });
+  }
+  return out;
+}
+
+function matchShowsToBookings(shows, bookings) {
+  const showsByBooking = new Map();
+  const bookingByShow = new Map();
+  for (const s of shows) {
+    if (!s.dateIso) continue;
+    const candidates = bookings.filter(b => b.startIso && b.endIso && s.dateIso >= b.startIso && s.dateIso <= b.endIso);
+    let chosen = candidates.find(b => nameMatches(b.summary, s.name));
+    if (!chosen && candidates.length === 1) chosen = candidates[0];
+    if (chosen) {
+      const key = `${s.dateIso}|${s.name}|${s.time}`;
+      bookingByShow.set(key, chosen.id);
+      if (!showsByBooking.has(chosen.id)) showsByBooking.set(chosen.id, []);
+      showsByBooking.get(chosen.id).push(key);
+    }
+  }
+  return { showsByBooking, bookingByShow };
+}
+
+function engagementFee(matched, calendarFee) {
+  const sheetSum = matched.reduce((a,s) => a + (s.musicianFee || 0), 0);
+  const sheetHasAny = matched.some(s => s.musicianFee != null && s.musicianFee > 0);
+  if (sheetHasAny) return { fee: sheetSum, source: 'sheet' };
+  if (calendarFee != null) return { fee: calendarFee, source: 'calendar' };
+  return { fee: null, source: null };
+}
+
+function buildEngagements(shows, bookings, foodCostPct) {
+  const pastShows = shows.filter(s => s.dateIso && s.dateIso <= todayIso());
+  const { showsByBooking } = matchShowsToBookings(pastShows, bookings);
+  const items = [];
+  const matchedShowSet = new Set();
+
+  const summarize = (matched, calFee) => {
+    const ticketRev = matched.reduce((a,s) => a + (s.estRev || 0), 0);
+    const fbRev     = matched.reduce((a,s) => a + (s.fb || 0), 0);
+    const foodCost  = fbRev * (foodCostPct / 100);
+    const { fee, source } = engagementFee(matched, calFee);
+    const labor     = matched.reduce((a,s) => a + (s.laborCost || 0), 0);
+    const hasLabor  = matched.some(s => s.laborCost != null && s.laborCost > 0);
+    const nights    = new Set(matched.map(s => s.dateIso).filter(Boolean)).size;
+    const tickets   = matched.reduce((a,s) => a + (s.sold || 0), 0);
+    const capacity  = matched.reduce((a,s) => a + (s.capacity || 0), 0);
+    const sound = 0; const chef = 0;
+    const netNoFee  = ticketRev + fbRev - foodCost - labor;
+    const net       = fee != null ? netNoFee - fee : netNoFee;
+    return { ticketRev, fbRev, foodCost, fee, feeSource: source, hasFee: fee != null, labor, hasLabor, nights, sound, chef, tickets, capacity, net };
+  };
+
+  for (const [bookingId, showKeys] of showsByBooking.entries()) {
+    const booking = bookings.find(b => b.id === bookingId);
+    const matched = pastShows.filter(s => showKeys.includes(`${s.dateIso}|${s.name}|${s.time}`));
+    if (!matched.length) continue;
+    for (const s of matched) matchedShowSet.add(`${s.dateIso}|${s.name}|${s.time}`);
+    const sum = summarize(matched, booking?.fee ?? null);
+    items.push({ key: bookingId, name: booking.summary || matched[0].name,
+      dateStartIso: matched.map(s=>s.dateIso).sort()[0],
+      dateEndIso: matched.map(s=>s.dateIso).sort().slice(-1)[0],
+      shows: matched, ...sum });
+  }
+
+  const orphans = pastShows.filter(s => !matchedShowSet.has(`${s.dateIso}|${s.name}|${s.time}`));
+  orphans.sort((a,b) => (a.dateIso || '').localeCompare(b.dateIso || '') || (a.time || '').localeCompare(b.time || ''));
+  const groups = [];
+  for (const s of orphans) {
+    const last = groups[groups.length - 1];
+    if (last && nameMatches(last.shows[0].name, s.name)) {
+      const lastDate = last.shows[last.shows.length - 1].dateIso;
+      const days = (new Date(s.dateIso + 'T00:00:00Z') - new Date(lastDate + 'T00:00:00Z')) / 86400000;
+      if (days >= 0 && days <= 3) { last.shows.push(s); continue; }
+    }
+    groups.push({ shows: [s] });
+  }
+  for (const g of groups) {
+    const matched = g.shows;
+    const sum = summarize(matched, null);
+    items.push({ key: `orphan-${matched[0].dateIso}-${matched[0].name}`,
+      name: matched[0].name,
+      dateStartIso: matched[0].dateIso,
+      dateEndIso: matched[matched.length-1].dateIso,
+      shows: matched, ...sum });
+  }
+  return items;
+}
+
+function fridayOf(dateIso) {
+  const d = new Date(dateIso + 'T00:00:00Z');
+  const dow = d.getUTCDay();
+  const back = (dow + 7 - 5) % 7;
+  d.setUTCDate(d.getUTCDate() - back);
+  return isoOfDate(d);
+}
+function isWeekendDate(dateIso) {
+  const d = new Date(dateIso + 'T00:00:00Z').getUTCDay();
+  return d === 5 || d === 6 || d === 0;
+}
+
+function groupByWeekend(engagements, soundPerWeekend, chefPerWeekend) {
+  const m = new Map();
+  for (const e of engagements) {
+    const showDates = e.shows.map(s => s.dateIso).filter(Boolean).sort();
+    const weekendDates = showDates.filter(isWeekendDate);
+    const anchor = (weekendDates[0] || showDates[0]);
+    if (!anchor) continue;
+    const key = fridayOf(anchor);
+    if (!m.has(key)) m.set(key, { fridayIso: key, engagements: [], shows: [] });
+    m.get(key).engagements.push(e);
+    for (const s of e.shows) m.get(key).shows.push(s);
+  }
+  const arr = [];
+  for (const [k, v] of m.entries()) {
+    const weekendNights = new Set(v.shows.map(s => s.dateIso).filter(Boolean)).size;
+    for (const e of v.engagements) {
+      const eNights = e.nights || new Set(e.shows.map(s => s.dateIso)).size;
+      const share = weekendNights > 0 ? eNights / weekendNights : 0;
+      e.sound = share * soundPerWeekend;
+      e.chef  = share * chefPerWeekend;
+      e.net = e.ticketRev + e.fbRev - e.foodCost - (e.fee || 0) - e.labor - e.sound - e.chef;
+    }
+    const ticketRev = v.engagements.reduce((a,e)=>a+e.ticketRev, 0);
+    const fbRev     = v.engagements.reduce((a,e)=>a+e.fbRev, 0);
+    const foodCost  = v.engagements.reduce((a,e)=>a+e.foodCost, 0);
+    const fees      = v.engagements.reduce((a,e)=>a+(e.fee||0), 0);
+    const labor     = v.engagements.reduce((a,e)=>a+(e.labor||0), 0);
+    const sound     = soundPerWeekend;
+    const chef      = chefPerWeekend;
+    const knownFees = v.engagements.every(e => e.hasFee);
+    const knownLabor= v.engagements.some(e => e.hasLabor);
+    // Labor % includes chef salary (total labor burden / F&B)
+    const totalLabor = labor + chef;
+    const laborPct  = (knownLabor && fbRev > 0) ? (totalLabor / fbRev * 100) : null;
+    const gross     = ticketRev + fbRev;
+    const net       = ticketRev + fbRev - foodCost - fees - labor - sound - chef;
+    const marginPct = gross > 0 ? (net / gross * 100) : null;
+    arr.push({ ...v, weekendNights, ticketRev, fbRev, foodCost, fees, labor, sound, chef, knownFees, knownLabor, laborPct, marginPct, net, gross });
+  }
+  arr.sort((a,b) => b.fridayIso.localeCompare(a.fridayIso));
+  return arr;
+}
+
+function rollupByArtist(engagements) {
+  const m = new Map();
+  for (const e of engagements) {
+    if (!e.name) continue;
+    const key = e.name.trim();
+    if (!m.has(key)) m.set(key, { name: key, count: 0, sets: 0, tickets: 0, capacity: 0, ticketRev: 0, fbRev: 0, fee: 0, labor: 0, sound: 0, chef: 0, nights: 0, net: 0, lastDate: '', sellThroughs: [] });
+    const b = m.get(key);
+    b.count += 1;
+    b.sets += e.shows.length;
+    b.tickets += e.tickets;
+    b.capacity += e.capacity;
+    b.ticketRev += e.ticketRev;
+    b.fbRev += e.fbRev;
+    b.fee += (e.fee || 0);
+    b.labor += (e.labor || 0);
+    b.sound += (e.sound || 0);
+    b.chef += (e.chef || 0);
+    b.nights += e.nights || 0;
+    b.net += e.net;
+    if (e.dateEndIso > b.lastDate) b.lastDate = e.dateEndIso;
+    for (const s of e.shows) if (s.pctSold != null) b.sellThroughs.push(s.pctSold);
+  }
+  return [...m.values()].map(b => ({
+    ...b,
+    avgPctSold: b.sellThroughs.length ? b.sellThroughs.reduce((a,c)=>a+c,0)/b.sellThroughs.length : null,
+    avgFbPerNight: b.nights ? b.fbRev / b.nights : null,
+    netPerEng: b.count ? b.net / b.count : 0,
+  }));
+}
+
+function renderLatest(latest, all, shows) {
+  if (!latest) { $('latest-when').textContent = 'No digest emails found'; return; }
+  $('latest-when').textContent = (latest.dayOfWeek || '') + (latest.dateLabel ? ', ' + latest.dateLabel : '');
+  $('latest-weather').textContent = (latest.hi != null ? `Hi ${latest.hi}° / Lo ${latest.lo}°` : '');
+  const artists = artistsForDate(latest.dateIso, shows || []);
+  const feat = $('latest-featured');
+  if (artists.length) { feat.textContent = 'Featured: ' + artists.join(', '); feat.style.display = ''; }
+  else { feat.style.display = 'none'; }
+  $('kpi-sales').textContent = fmtMoney(latest.netSales);
+  $('kpi-covers').textContent = fmtNum(latest.totalCovers);
+  $('kpi-disc').textContent = latest.discountPct != null ? latest.discountPct.toFixed(2) + '%' : '—';
+  $('kpi-voids').textContent = fmtNum(latest.voids);
+  const avg = (latest.netSales && latest.totalCovers) ? latest.netSales / latest.totalCovers : null;
+  $('kpi-avg').textContent = avg ? '$' + avg.toFixed(2) : '—';
+  if (latest.dayOfWeek) {
+    const sameDow = all.filter(d => d.dayOfWeek === latest.dayOfWeek && d.dateIso !== latest.dateIso)
+      .sort((a,b) => b.dateIso.localeCompare(a.dateIso)).slice(0, 5);
+    if (sameDow.length) {
+      const avgSales = sameDow.reduce((s,d)=>s + (d.netSales||0), 0) / sameDow.length;
+      const avgCov   = sameDow.reduce((s,d)=>s + (d.totalCovers||0), 0) / sameDow.length;
+      const sd = $('kpi-sales-delta'), cd = $('kpi-covers-delta');
+      const dSales = latest.netSales - avgSales, dCov = latest.totalCovers - avgCov;
+      sd.textContent = `${dSales>=0?'+':''}${fmtMoney(dSales)} vs avg ${fmtMoney(avgSales)}`;
+      sd.className = 'delta ' + (dSales>=0 ? 'up' : 'down');
+      cd.textContent = `${dCov>=0?'+':''}${Math.round(dCov)} vs avg ${Math.round(avgCov)}`;
+      cd.className = 'delta ' + (dCov>=0 ? 'up' : 'down');
+    }
+  }
+}
+
+function renderDigestCharts(data) {
+  const sorted = data.slice().sort((a,b) => a.dateIso.localeCompare(b.dateIso));
+  const labels = sorted.map(d => d.dateIso.slice(5));
+  const sales = sorted.map(d => d.netSales ?? null);
+  const covers = sorted.map(d => d.totalCovers ?? null);
+  const disc = sorted.map(d => d.discountPct ?? null);
+  const baseOpts = { responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { ...TT_LIGHT } },
+    scales: { x: { ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12, color: '#6e6e73' }, grid: { color: '#e8e8ed' } },
+              y: { beginAtZero: true, ticks: { font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } } } };
+  if (chartTrend) chartTrend.destroy();
+  chartTrend = new Chart($('chart-trend'), { type: 'line', data: { labels, datasets: [{ label: 'Net Sales', data: sales, borderColor: '#008DB9', backgroundColor: 'rgba(0,141,185,0.12)', tension: 0.3, fill: true, pointRadius: 2, borderWidth: 2 }] }, options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { ...baseOpts.scales.y.ticks, callback: v => '$' + v.toLocaleString() } } } } });
+  if (chartCovers) chartCovers.destroy();
+  chartCovers = new Chart($('chart-covers'), { type: 'line', data: { labels, datasets: [{ label: 'Covers', data: covers, borderColor: '#6e6e73', backgroundColor: 'rgba(110,110,115,0.10)', tension: 0.3, fill: true, pointRadius: 2, borderWidth: 2 }] }, options: baseOpts });
+  if (chartDisc) chartDisc.destroy();
+  chartDisc = new Chart($('chart-disc'), { type: 'bar', data: { labels, datasets: [{ label: 'Discounts %', data: disc, backgroundColor: '#008DB9', borderRadius: 4 }] }, options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { ...baseOpts.scales.y.ticks, callback: v => v.toFixed(1) + '%' } } } } });
+  const dows = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const buckets = dows.map(d => ({ d, vals: data.filter(r => r.dayOfWeek === d && r.netSales != null).map(r => r.netSales) }));
+  const dowLabels = buckets.map(b => b.d.slice(0,3));
+  const dowAvg = buckets.map(b => b.vals.length ? b.vals.reduce((a,c)=>a+c,0)/b.vals.length : 0);
+  if (chartDow) chartDow.destroy();
+  chartDow = new Chart($('chart-dow'), { type: 'bar', data: { labels: dowLabels, datasets: [{ label: 'Avg Net Sales', data: dowAvg, backgroundColor: ['#aeaeb2','#aeaeb2','#aeaeb2','#aeaeb2','#aeaeb2','#008DB9','#008DB9'], borderRadius: 4 }] }, options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { callback: v => '$' + v.toLocaleString(), color: '#6e6e73' } } } } });
+}
+
+function renderDigestTable(data, shows) {
+  const container = $('digest-table'); container.innerHTML = '';
+  const rows = data.slice().sort((a,b) => b.dateIso.localeCompare(a.dateIso)).map(d => {
+    const arts = artistsForDate(d.dateIso, shows || []);
+    return [
+      d.dateIso || '',
+      d.dayOfWeek || '',
+      arts.length ? arts.join(', ') : '',
+      d.netSales != null ? fmtMoney(d.netSales) : '—',
+      d.totalCovers != null ? fmtNum(d.totalCovers) : '—',
+      (d.netSales && d.totalCovers) ? '$' + (d.netSales/d.totalCovers).toFixed(2) : '—',
+      d.discountPct != null ? d.discountPct.toFixed(2) + '%' : '—',
+      d.voids != null ? fmtNum(d.voids) : '—',
+      d.hi != null ? `${d.hi}° / ${d.lo}°` : '—'
+    ];
+  });
+  new gridjs.Grid({ columns: ['Date','Day','Artist','Net Sales','Covers','Avg Ticket','Disc %','Voids','Weather'], data: rows, sort: true, search: true, pagination: { limit: 20 } }).render(container);
+  $('log-meta').textContent = `${data.length} emails parsed`;
+}
+
+function renderShows(shows) {
+  if (!shows || shows.length === 0) { $('shows-empty').style.display = 'block'; $('shows-meta').textContent = 'No data'; return; }
+  $('shows-empty').style.display = 'none';
+  $('shows-meta').textContent = `${shows.length} events parsed${EXCLUDED_COUNT ? ` • ${EXCLUDED_COUNT} education rows excluded` : ''}`;
+  const today = todayIso();
+  const past = shows.filter(s => s.dateIso && s.dateIso <= today && s.sold != null);
+  const cutoff14 = new Date(); cutoff14.setDate(cutoff14.getDate() - 14);
+  const last14 = past.filter(s => s.dateIso >= isoOfDate(cutoff14) && s.pctSold != null);
+  const avgST = last14.length ? last14.reduce((a,s) => a + s.pctSold, 0) / last14.length : null;
+  $('kpi-st').textContent = avgST != null ? Math.round(avgST) + '%' : '—';
+  $('kpi-st-detail').textContent = last14.length ? `${last14.length} shows in window` : 'no recent shows';
+  const stTile = $('kpi-st').closest('.kpi');
+  if (stTile && avgST != null) { stTile.classList.remove('good','warn','bad'); stTile.classList.add(avgST >= 80 ? 'good' : (avgST >= 60 ? 'warn' : 'bad')); }
+  const cutoff30 = new Date(); cutoff30.setDate(cutoff30.getDate() - 30);
+  const last30 = past.filter(s => s.dateIso >= isoOfDate(cutoff30));
+  $('kpi-rev').textContent = fmtMoneyK(last30.reduce((a,s) => a + (s.estRev || 0), 0));
+  $('kpi-show-count').textContent = String(last30.length);
+  $('kpi-show-count-detail').textContent = `${last30.reduce((a,s)=>a+(s.sold||0),0).toLocaleString()} tickets total`;
+  const upcomingOrRecent = shows.filter(s => s.dateIso && s.dateIso >= isoOfDate(cutoff30));
+  const watch = upcomingOrRecent.filter(s => /risk|watch/i.test(s.flag || '') || (s.pctSold != null && s.pctSold < 40 && s.dateIso <= today));
+  $('kpi-watch').textContent = String(watch.length);
+  $('kpi-watch-detail').textContent = watch.length ? watch.slice(0,2).map(s => s.name).filter(Boolean).join(', ').slice(0,60) : 'all clear';
+
+  const recent = past.slice().sort((a,b) => a.dateIso.localeCompare(b.dateIso)).slice(-20);
+  const tixLabels = recent.map(s => `${s.dateIso.slice(5)}\n${(s.name||'').slice(0,18)}`);
+  const baseOpts = { responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: true, position: 'bottom', labels: { font: { size: 10 }, color: '#6e6e73', boxWidth: 8, boxHeight: 8, usePointStyle: true } }, tooltip: { ...TT_LIGHT, mode: 'index', intersect: false } },
+    interaction: { mode: 'index', intersect: false },
+    scales: { x: { ticks: { font: { size: 9 }, maxRotation: 45, minRotation: 30, autoSkip: true, maxTicksLimit: 14, color: '#6e6e73' }, grid: { color: '#e8e8ed' } }, y: { beginAtZero: true, ticks: { font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } } } };
+  if (chartTix) chartTix.destroy();
+  chartTix = new Chart($('chart-tix'), { type: 'bar', data: { labels: tixLabels, datasets: [
+    { label: 'Tickets Sold', data: recent.map(s => s.sold ?? 0), backgroundColor: '#008DB9', borderRadius: 4 },
+    { label: 'Capacity', data: recent.map(s => s.capacity ?? 0), backgroundColor: 'rgba(110,110,115,0.20)', borderRadius: 4 }
+  ] }, options: baseOpts });
+  const stSorted = past.filter(s => s.pctSold != null).sort((a,b) => a.dateIso.localeCompare(b.dateIso));
+  const stData = stSorted.map(s => Math.round(s.pctSold));
+  const stColors = stData.map(v => v >= 80 ? '#0f9d4f' : v >= 60 ? '#c56900' : '#d93025');
+  if (chartST) chartST.destroy();
+  chartST = new Chart($('chart-st'), { type: 'bar', data: { labels: stSorted.map(s => s.dateIso.slice(5)), datasets: [{ label: '% Sold', data: stData, backgroundColor: stColors, borderRadius: 4 }] }, options: { ...baseOpts, plugins: { ...baseOpts.plugins, legend: { display: false } }, scales: { ...baseOpts.scales, y: { beginAtZero: true, max: 110, ticks: { callback: v => v + '%', font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } } } } });
+  const byWeek = new Map();
+  for (const s of past) { if (!s.dateIso || s.estRev == null) continue; const d = new Date(s.dateIso + 'T00:00:00Z'); const dow = (d.getUTCDay() + 6) % 7; const monday = new Date(d); monday.setUTCDate(d.getUTCDate() - dow); const wk = monday.toISOString().slice(0,10); byWeek.set(wk, (byWeek.get(wk) || 0) + s.estRev); }
+  const weekKeys = [...byWeek.keys()].sort();
+  if (chartRev) chartRev.destroy();
+  chartRev = new Chart($('chart-rev'), { type: 'bar', data: { labels: weekKeys.map(k => 'Wk of ' + k.slice(5)), datasets: [{ label: 'Est. Ticket Revenue', data: weekKeys.map(k => Math.round(byWeek.get(k))), backgroundColor: '#6e6e73', borderRadius: 4 }] }, options: { ...baseOpts, plugins: { ...baseOpts.plugins, legend: { display: false } }, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { callback: v => '$' + v.toLocaleString(), font: { size: 10 }, color: '#6e6e73' } } } } });
+  const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const dowFull = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const stDowAvg = dowFull.map(name => { const m = past.filter(s => s.pctSold != null && (s.day || '').toLowerCase().startsWith(name.slice(0,3).toLowerCase())); return m.length ? m.reduce((a,s)=>a+s.pctSold,0) / m.length : 0; });
+  if (chartSTDow) chartSTDow.destroy();
+  chartSTDow = new Chart($('chart-st-dow'), { type: 'bar', data: { labels: dows, datasets: [{ label: 'Avg % Sold', data: stDowAvg.map(v => Math.round(v)), backgroundColor: stDowAvg.map(v => v >= 80 ? '#0f9d4f' : v >= 60 ? '#c56900' : '#d93025'), borderRadius: 4 }] }, options: { ...baseOpts, plugins: { ...baseOpts.plugins, legend: { display: false } }, scales: { ...baseOpts.scales, y: { beginAtZero: true, max: 110, ticks: { callback: v => v + '%', font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } } } } });
+
+  const tableContainer = $('shows-table'); tableContainer.innerHTML = '';
+  const tableData = shows.slice().sort((a,b) => b.dateIso.localeCompare(a.dateIso)).map(s => {
+    const flagText = (s.flag || '').trim();
+    let flagHtml = flagText ? `<span class="flag-pill ${/risk/i.test(flagText)?'flag-risk':/watch/i.test(flagText)?'flag-watch':'flag-none'}">${escapeHtml(flagText)}</span>` : '—';
+    const pct = s.pctSold != null ? Math.round(s.pctSold) : null;
+    const barCls = pct == null ? '' : (pct >= 100 ? 'over' : pct < 50 ? 'low' : '');
+    const bar = pct != null ? `<div class="bar-cell ${barCls}"><i style="width:${Math.min(pct,100)}%"></i></div> <span style="font-size:11px;color:var(--text-2)">${pct}%</span>` : '—';
+    const estRevHtml = s.estRev != null ? (s.estRevSource === 'fallback' ? `<span title="Computed as (sold − comp − member) × price (% Value blank)">${fmtMoney(s.estRev)}*</span>` : fmtMoney(s.estRev)) : '—';
+    return [
+      s.dateIso || '', s.day || '', s.name || '', s.time || '',
+      s.capacity != null ? String(s.capacity) : '—',
+      s.sold != null ? String(s.sold) : '—',
+      gridjs.html(bar),
+      s.price != null ? '$' + s.price.toFixed(0) : '—',
+      gridjs.html(estRevHtml),
+      s.fb != null ? fmtMoney(s.fb) : '—',
+      s.musicianFee != null && s.musicianFee > 0 ? fmtMoney(s.musicianFee) : '',
+      s.laborCost != null && s.laborCost > 0 ? fmtMoney(s.laborCost) : '',
+      gridjs.html(flagHtml),
+      s.notes ? escapeHtml(s.notes.slice(0, 80)) : ''
+    ];
+  });
+  new gridjs.Grid({
+    columns: ['Date','Day','Show','Time','Cap','Sold','% Sold','Price','Est. Rev','F&B','Musician Fee','Labor','Flag','Notes'],
+    data: tableData, sort: true, search: true, pagination: { limit: 20 }
+  }).render(tableContainer);
+}
+
+function renderArtists(engagements) {
+  const rows = rollupByArtist(engagements);
+  const container = $('artists-table'); container.innerHTML = '';
+  if (!rows.length) { container.innerHTML = '<div class="notice">No artist engagements yet.</div>'; $('artists-meta').textContent = 'No data'; return; }
+  $('artists-meta').textContent = `${rows.length} unique artists • ${rows.reduce((a,r)=>a+r.count,0)} engagements`;
+  const sorted = rows.slice().sort((a,b) => b.net - a.net);
+  const tableData = sorted.map(r => {
+    const stCls = r.avgPctSold == null ? 'neutral' : (r.avgPctSold >= 80 ? 'good' : r.avgPctSold >= 60 ? 'warn' : 'bad');
+    const stHtml = r.avgPctSold != null ? `<span class="stat-chip ${stCls}">${Math.round(r.avgPctSold)}%</span>` : '<span style="color:var(--text-3)">—</span>';
+    const netCls = r.net >= 0 ? 'var(--good)' : 'var(--bad)';
+    const lastIso = r.lastDate;
+    const lastDisplay = lastIso ? new Date(lastIso + 'T00:00:00Z').toLocaleDateString('en-US', UTC_DATE_OPTS) : '—';
+    return [
+      r.name, String(r.count), String(r.tickets),
+      gridjs.html(stHtml),
+      r.avgFbPerNight != null ? fmtMoney(r.avgFbPerNight) : '—',
+      r.fee ? fmtMoney(r.fee) : '—',
+      gridjs.html(`<strong style="color:${netCls}">${fmtMoney(r.net)}</strong>`),
+      gridjs.html(`<span style="color:${netCls}">${fmtMoney(r.netPerEng)}</span>`),
+      lastDisplay
+    ];
+  });
+  new gridjs.Grid({
+    columns: ['Artist','Engagements','Tickets','Avg % Sold','F&B / Night','Total Fees','Net YTD','Net / Engagement','Last Played'],
+    data: tableData, sort: true, search: true, pagination: { limit: 25 }
+  }).render(container);
+}
+
+function renderSheet(text, error) {
+  const container = $('sheet-content'); const tabsBox = $('sheet-tabs'); tabsBox.innerHTML = '';
+  if (error) { container.innerHTML = `<div class="error-box"><strong>Couldn't load sheet.</strong><br>${escapeHtml(error)}<br><br>The Google Sheets API may be rate-limited. Try Refresh in a minute.</div>`; return null; }
+  if (!text || !text.trim()) { container.innerHTML = '<div class="notice">Sheet returned empty content.</div>'; return null; }
+  const blocks = parseSheetBlocks(text);
+  if (blocks.length === 0) { container.innerHTML = '<pre>' + escapeHtml(text) + '</pre>'; return null; }
+  const renderBlock = (idx) => {
+    [...tabsBox.children].forEach((el, i) => el.classList.toggle('active', i === idx));
+    const b = blocks[idx]; const firstRow = b.rows.find(r => r.length > 0) || [];
+    if (firstRow.length >= 2) {
+      let html = '<table class="sheet-table"><thead><tr>' + firstRow.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
+      for (let i = b.rows.indexOf(firstRow) + 1; i < b.rows.length; i++) {
+        const r = b.rows[i]; if (!r || r.length === 0) continue;
+        html += '<tr>' + firstRow.map((_, j) => `<td>${escapeHtml(r[j] ?? '')}</td>`).join('') + '</tr>';
+      }
+      html += '</tbody></table>'; container.innerHTML = html;
+    } else { container.innerHTML = '<pre>' + escapeHtml(b.rows.map(r => r.join('  ')).join('\n')) + '</pre>'; }
+  };
+  const ordered = [...blocks].sort((a,b) => (a.title === 'Events Log' ? -1 : 0) - (b.title === 'Events Log' ? -1 : 0));
+  ordered.forEach((b, i) => { const t = document.createElement('div'); t.className = 'tab' + (i === 0 ? ' active' : ''); t.textContent = b.title || `Block ${i+1}`; t.onclick = () => { blocks.splice(0, blocks.length, ...ordered); renderBlock(i); }; tabsBox.appendChild(t); });
+  blocks.splice(0, blocks.length, ...ordered); renderBlock(0);
+  $('sheet-meta').textContent = `${blocks.length} block${blocks.length>1?'s':''} • ${blocks.reduce((s,b)=>s+b.rows.length,0)} rows`;
+  return blocks;
+}
+
+function renderHealth() {
+  const foodCostPct = Math.max(0, Math.min(100, Number($('food-cost-pct').value) || 0));
+  const soundPerWeekend = Math.max(0, Number($('sound-rate').value) || 0);
+  const chefPerWeekend = Math.max(0, Number($('chef-weekly').value) || 0);
+  const laborTarget = Math.max(0, Math.min(100, Number($('labor-target-pct').value) || 0));
+  const marginTarget = Math.max(0, Math.min(100, Number($('margin-target-pct').value) || 0));
+  const engagements = buildEngagements(SHOWS, BOOKINGS, foodCostPct);
+  const weekends = groupByWeekend(engagements, soundPerWeekend, chefPerWeekend);
+  renderYTD(engagements, weekends, foodCostPct, soundPerWeekend, chefPerWeekend, laborTarget, marginTarget);
+  renderWeekend(weekends, foodCostPct, soundPerWeekend, chefPerWeekend, laborTarget, marginTarget);
+  renderArtists(engagements);
+}
+
+function renderYTD(engagements, weekends, foodCostPct, soundPerWeekend, chefPerWeekend, laborTarget, marginTarget) {
+  const ytd = engagements.filter(e => e.dateStartIso && e.dateStartIso.startsWith(String(YEAR)));
+  const ytdWeekends = weekends.filter(w => w.fridayIso && w.fridayIso.startsWith(String(YEAR)) && w.fridayIso <= todayIso());
+  const totals = {
+    ticket: ytd.reduce((a,e)=>a+e.ticketRev, 0),
+    fb:     ytd.reduce((a,e)=>a+e.fbRev, 0),
+    food:   ytd.reduce((a,e)=>a+e.foodCost, 0),
+    fees:   ytd.reduce((a,e)=>a+(e.fee||0), 0),
+    labor:  ytd.reduce((a,e)=>a+(e.labor||0), 0),
+    sound:  ytdWeekends.length * soundPerWeekend,
+    chef:   ytdWeekends.length * chefPerWeekend,
+    weekends: ytdWeekends.length,
+  };
+  totals.gross = totals.ticket + totals.fb;
+  totals.net   = totals.gross - totals.food - totals.fees - totals.labor - totals.sound - totals.chef;
+  const margin = totals.gross > 0 ? (totals.net / totals.gross * 100) : null;
+  const marginCls = marginHealth(margin, marginTarget);
+  const weekendsOnTarget = ytdWeekends.filter(w => w.marginPct != null && w.marginPct >= marginTarget).length;
+
+  const ytdWithLabor = ytd.filter(e => e.hasLabor);
+  const laborFb     = ytdWithLabor.reduce((a,e)=>a+e.fbRev, 0);
+  const laborSum    = ytdWithLabor.reduce((a,e)=>a+(e.labor||0), 0);
+  // Include chef in labor% — but only across weekends with hourly labor logged so it's apples-to-apples
+  const wkWithLabor = ytdWeekends.filter(w => w.knownLabor).length;
+  const chefForLaborPct = wkWithLabor * chefPerWeekend;
+  const laborPct    = (laborFb > 0) ? ((laborSum + chefForLaborPct) / laborFb * 100) : null;
+  const laborHealthCls = laborHealth(laborPct, laborTarget);
+
+  const feeKnown   = ytd.length ? ytd.filter(e => e.hasFee).length / ytd.length : 0;
+  const laborKnown = ytd.length ? ytd.filter(e => e.hasLabor).length / ytd.length : 0;
+  const sheetFees = ytd.filter(e => e.feeSource === 'sheet').length;
+  const calFees   = ytd.filter(e => e.feeSource === 'calendar').length;
+
+  $('ytd-meta').textContent = `${YEAR} • ${ytd.length} engagements • ${ytd.reduce((a,e)=>a+e.shows.length,0)} sets`;
+
+  const kpis = $('ytd-kpis');
+  kpis.innerHTML = `
+    <div class="kpi"><div class="label">YTD Net</div><div class="value ${marginCls}">${fmtMoneyK(totals.net)}</div><div class="delta">${margin != null ? margin.toFixed(1)+'% margin • target ≥'+marginTarget+'% • ' + weekendsOnTarget + '/' + ytdWeekends.length + ' weekends ≥ target' : ''}</div></div>
+    <div class="kpi"><div class="label">Ticket Revenue</div><div class="value">${fmtMoneyK(totals.ticket)}</div><div class="delta">${ytd.length} engagements</div></div>
+    <div class="kpi"><div class="label">F&amp;B Revenue</div><div class="value">${fmtMoneyK(totals.fb)}</div><div class="delta">from Events Log</div></div>
+    <div class="kpi"><div class="label">Labor % of F&amp;B</div><div class="value ${laborHealthCls}">${laborPct != null ? laborPct.toFixed(1) + '%' : '—'}</div><div class="delta">incl chef • target ≤${laborTarget}% • ${Math.round(laborKnown*100)}% engagements logged</div></div>
+    <div class="kpi"><div class="label">Food Cost (${foodCostPct}%)</div><div class="value">-${fmtMoneyK(totals.food)}</div><div class="delta">estimate on F&amp;B</div></div>
+    <div class="kpi"><div class="label">Artist Fees</div><div class="value">-${fmtMoneyK(totals.fees)}</div><div class="delta">${Math.round(feeKnown*100)}% logged${sheetFees||calFees ? ` • ${sheetFees} sheet, ${calFees} cal` : ''}</div></div>
+    <div class="kpi"><div class="label">Hourly Labor</div><div class="value">-${fmtMoneyK(totals.labor)}</div><div class="delta">from sheet</div></div>
+    <div class="kpi"><div class="label">Chef ($${chefPerWeekend}/wk)</div><div class="value">-${fmtMoneyK(totals.chef)}</div><div class="delta">${totals.weekends} weekends</div></div>
+    <div class="kpi"><div class="label">Sound ($${soundPerWeekend}/wk)</div><div class="value">-${fmtMoneyK(totals.sound)}</div><div class="delta">${totals.weekends} weekends</div></div>
+  `;
+
+  const months = {}; const monthLabels = [];
+  for (let m = 0; m < 12; m++) { const k = `${YEAR}-${String(m+1).padStart(2,'0')}`; months[k] = { ticket: 0, fb: 0, food: 0, fees: 0, labor: 0, sound: 0, chef: 0, net: 0 }; monthLabels.push(k); }
+  for (const e of ytd) {
+    const k = e.dateStartIso.slice(0,7); if (!months[k]) continue;
+    months[k].ticket += e.ticketRev; months[k].fb += e.fbRev; months[k].food += e.foodCost;
+    months[k].fees  += (e.fee || 0); months[k].labor += (e.labor || 0); months[k].sound += (e.sound || 0); months[k].chef += (e.chef || 0);
+  }
+  for (const k of monthLabels) months[k].net = months[k].ticket + months[k].fb - months[k].food - months[k].fees - months[k].labor - months[k].sound - months[k].chef;
+  const labels = monthLabels.map(k => new Date(k + '-01T00:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }));
+  const datasets = [
+    { label: 'Ticket Rev', data: monthLabels.map(k => Math.round(months[k].ticket)), backgroundColor: '#00a9d6', stack: 'rev', borderRadius: 4 },
+    { label: 'F&B Rev',    data: monthLabels.map(k => Math.round(months[k].fb)),     backgroundColor: 'rgba(255,255,255,0.55)', stack: 'rev', borderRadius: 4 },
+    { label: 'Food Cost',  data: monthLabels.map(k => -Math.round(months[k].food)),  backgroundColor: '#c56900', stack: 'cost', borderRadius: 4 },
+    { label: 'Artist Fees',data: monthLabels.map(k => -Math.round(months[k].fees)),  backgroundColor: '#d93025', stack: 'cost', borderRadius: 4 },
+    { label: 'Labor',      data: monthLabels.map(k => -Math.round(months[k].labor)), backgroundColor: '#6c7a89', stack: 'cost', borderRadius: 4 },
+    { label: 'Chef',       data: monthLabels.map(k => -Math.round(months[k].chef)),  backgroundColor: '#3d5a80', stack: 'cost', borderRadius: 4 },
+    { label: 'Sound',      data: monthLabels.map(k => -Math.round(months[k].sound)), backgroundColor: '#9b59b6', stack: 'cost', borderRadius: 4 },
+  ];
+  if (chartYtdMonthly) chartYtdMonthly.destroy();
+  chartYtdMonthly = new Chart($('chart-ytd-monthly'), {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 10 }, color: 'rgba(255,255,255,0.85)', boxWidth: 8, boxHeight: 8, usePointStyle: true } },
+        tooltip: {
+          ...TT_LIGHT, mode: 'index', intersect: false,
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${fmtMoney(Math.abs(ctx.raw))}`,
+            footer: items => {
+              const monthIdx = items[0]?.dataIndex; if (monthIdx == null) return '';
+              const k = monthLabels[monthIdx]; if (!k || !months[k]) return '';
+              return `Net: ${fmtMoney(months[k].net)}`;
+            }
+          },
+          footerFont: { size: 12, weight: '700' }, footerColor: '#1d1d1f', footerMarginTop: 8
+        }
+      },
+      scales: {
+        x: { stacked: true, ticks: { font: { size: 10 }, color: 'rgba(255,255,255,0.75)' }, grid: { color: 'rgba(255,255,255,0.08)' } },
+        y: { stacked: true, ticks: { color: 'rgba(255,255,255,0.75)', font: { size: 10 }, callback: v => '$' + v.toLocaleString() }, grid: { color: 'rgba(255,255,255,0.08)' } }
+      }
+    }
+  });
+
+  const byArtist = new Map();
+  for (const e of ytd) {
+    const name = (e.name || '').replace(/\s+(Quartet|Quintet|Trio|Sextet|Band|Group|Ensemble|Orchestra)$/i, '').trim();
+    if (!name) continue;
+    if (!byArtist.has(name)) byArtist.set(name, { name, net: 0, count: 0, fee: 0, ticket: 0, fb: 0, labor: 0, sound: 0, chef: 0 });
+    const b = byArtist.get(name);
+    b.net += e.net; b.count += 1; b.fee += (e.fee || 0); b.ticket += e.ticketRev; b.fb += e.fbRev;
+    b.labor += (e.labor || 0); b.sound += (e.sound || 0); b.chef += (e.chef || 0);
+  }
+  const sorted = [...byArtist.values()].sort((a,b) => b.net - a.net);
+  const top = sorted.slice(0, 5);
+  const bottom = sorted.slice(-5).reverse();
+  const allRows = [...top, ...bottom.filter(b => !top.includes(b))];
+  if (chartYtdArtists) chartYtdArtists.destroy();
+  chartYtdArtists = new Chart($('chart-ytd-artists'), {
+    type: 'bar',
+    data: { labels: allRows.map(a => a.name + (a.count > 1 ? ` (×${a.count})` : '')),
+            datasets: [{ label: 'Net', data: allRows.map(a => Math.round(a.net)), backgroundColor: allRows.map(a => a.net >= 0 ? '#00a9d6' : '#d93025'), borderRadius: 4 }] },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'nearest', intersect: false, axis: 'y' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...TT_LIGHT, displayColors: false,
+          callbacks: {
+            title: items => items[0]?.label || '',
+            label: ctx => 'Net: ' + fmtMoney(ctx.raw),
+            afterBody: items => {
+              const i = items[0]?.dataIndex; if (i == null) return '';
+              const a = allRows[i]; if (!a) return '';
+              return [
+                `Tickets: ${fmtMoney(a.ticket)}`,
+                `F&B: ${fmtMoney(a.fb)}`,
+                `Artist fee: ${a.fee ? '-' + fmtMoney(a.fee) : '— unknown'}`,
+                `Labor: ${a.labor ? '-' + fmtMoney(a.labor) : '— unknown'}`,
+                `Chef: ${a.chef ? '-' + fmtMoney(a.chef) : '$0'}`,
+                `Sound: ${a.sound ? '-' + fmtMoney(a.sound) : '$0'}`,
+                `${a.count} engagement${a.count>1?'s':''}`
+              ].join('\n');
+            }
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { color: 'rgba(255,255,255,0.75)', font: { size: 10 }, callback: v => '$' + v.toLocaleString() }, grid: { color: 'rgba(255,255,255,0.08)' } },
+        y: { ticks: { color: 'rgba(255,255,255,0.95)', font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderWeekend(weekends, foodCostPct, soundPerWeekend, chefPerWeekend, laborTarget, marginTarget) {
+  const completed = weekends.filter(w => w.fridayIso <= todayIso());
+  if (completed.length === 0) {
+    $('wk-empty').style.display = 'block'; $('weekend-grid').innerHTML = ''; $('weekend-table').innerHTML = '';
+    if (chartWeekend) chartWeekend.destroy();
+    if (chartLaborPct) chartLaborPct.destroy();
+    if (chartMarginPct) chartMarginPct.destroy();
+    return;
+  }
+  $('wk-empty').style.display = 'none';
+  $('wk-meta').textContent = `${completed.length} weekends • food ${foodCostPct}% • sound $${soundPerWeekend}/wk • chef $${chefPerWeekend}/wk • labor target ≤${laborTarget}% • margin ≥${marginTarget}%`;
+
+  const cards = completed.slice(0, 8);
+  const grid = $('weekend-grid'); grid.innerHTML = '';
+  for (const w of cards) {
+    const cls = w.marginPct != null && w.marginPct >= marginTarget ? 'good' : w.net >= 0 ? 'warn' : 'bad';
+    const netCls = w.net >= 0 ? 'good' : 'bad';
+    const fri = new Date(w.fridayIso + 'T00:00:00Z');
+    const sun = new Date(fri); sun.setUTCDate(fri.getUTCDate() + 2);
+    const range = `${fri.toLocaleDateString('en-US', UTC_DATE_OPTS)} – ${sun.toLocaleDateString('en-US', UTC_DATE_OPTS)}`;
+    const acts = [...new Set(w.engagements.map(e => e.name).filter(Boolean))].slice(0,3).join(', ');
+    const flags = [];
+    if (!w.knownFees) flags.push('fee missing');
+    if (!w.knownLabor) flags.push('labor missing');
+    const laborChipCls = laborHealth(w.laborPct, laborTarget);
+    const marginChipCls = marginHealth(w.marginPct, marginTarget);
+    const laborChip = w.laborPct != null
+      ? `<span class="stat-chip ${laborChipCls}">Labor ${w.laborPct.toFixed(1)}%</span>`
+      : `<span class="stat-chip neutral">Labor —</span>`;
+    const marginChip = w.marginPct != null
+      ? `<span class="stat-chip ${marginChipCls}">Margin ${w.marginPct.toFixed(0)}%</span>`
+      : `<span class="stat-chip neutral">Margin —</span>`;
+    // Itemize artist fees when there are multiple engagements
+    const feeEngagements = w.engagements.filter(e => (e.fee || 0) > 0);
+    let feeBlock = '';
+    if (feeEngagements.length === 0) {
+      feeBlock = `<div><span class="neg">Artist fee</span><span>${w.knownFees ? '$0' : '— unknown'}</span></div>`;
+    } else if (feeEngagements.length === 1) {
+      feeBlock = `<div><span class="neg">Artist fee</span><span>-${fmtMoney(feeEngagements[0].fee)}</span></div>`;
+    } else {
+      feeBlock = `<div><span class="neg">Artist fees</span><span>-${fmtMoney(w.fees)}</span></div>`;
+      for (const e of feeEngagements) {
+        const shortName = (e.name || '').slice(0, 22);
+        feeBlock += `<div class="indent"><span class="name">${escapeHtml(shortName)}</span><span>-${fmtMoney(e.fee)}</span></div>`;
+      }
+    }
+    grid.insertAdjacentHTML('beforeend', `
+      <div class="weekend-card ${cls}">
+        <h4>${escapeHtml(range)}</h4>
+        <div class="sub">${escapeHtml(acts || '—')}</div>
+        <div class="net ${netCls}">${fmtMoneyK(w.net)}</div>
+        <div class="lines">
+          <div><span class="pos">Tickets</span><span>${fmtMoney(w.ticketRev)}</span></div>
+          <div><span class="pos">F&B</span><span>${fmtMoney(w.fbRev)}</span></div>
+          <div><span class="neg">Food cost</span><span>-${fmtMoney(w.foodCost)}</span></div>
+          ${feeBlock}
+          <div><span class="neg">Labor (hourly)</span><span>${w.knownLabor ? '-' + fmtMoney(w.labor) : '<span class="muted">— unknown</span>'}</span></div>
+          <div><span class="neg">Chef</span><span>-${fmtMoney(w.chef)}</span></div>
+          <div><span class="neg">Sound</span><span>-${fmtMoney(w.sound)}</span></div>
+        </div>
+        <div class="stats-row">
+          ${marginChip}
+          ${laborChip}
+        </div>
+        ${flags.length ? `<div class="margin-row" style="color:var(--warn)">${flags.join(' • ')}</div>` : ''}
+      </div>`);
+  }
+
+  const chrono = completed.slice().reverse();
+  const labels = chrono.map(w => new Date(w.fridayIso + 'T00:00:00Z').toLocaleDateString('en-US', UTC_DATE_OPTS));
+  const nets = chrono.map(w => Math.round(w.net));
+  const colors = nets.map((v, i) => {
+    const w = chrono[i];
+    return w.marginPct != null && w.marginPct >= marginTarget ? '#0f9d4f' : v >= 0 ? '#c56900' : '#d93025';
+  });
+  if (chartWeekend) chartWeekend.destroy();
+  chartWeekend = new Chart($('chart-weekend'), {
+    type: 'bar', data: { labels, datasets: [{ label: 'Net', data: nets, backgroundColor: colors, borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'nearest', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { ...TT_LIGHT, displayColors: false, callbacks: { label: ctx => 'Net: ' + fmtMoney(ctx.raw) } } },
+      scales: { x: { ticks: { font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } }, y: { ticks: { callback: v => '$' + v.toLocaleString(), font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } } } }
+  });
+
+  const marginPctData = chrono.map(w => w.marginPct != null ? +w.marginPct.toFixed(1) : null);
+  const marginColors = marginPctData.map(v => v == null ? 'rgba(110,110,115,0.18)' : (v >= marginTarget ? '#0f9d4f' : v >= marginTarget - 15 ? '#c56900' : '#d93025'));
+  const marginTargetSeries = labels.map(() => marginTarget);
+  if (chartMarginPct) chartMarginPct.destroy();
+  chartMarginPct = new Chart($('chart-margin-pct'), {
+    data: {
+      labels,
+      datasets: [
+        { type: 'bar', label: 'Margin %', data: marginPctData, backgroundColor: marginColors, borderRadius: 4 },
+        { type: 'line', label: `Target ${marginTarget}%`, data: marginTargetSeries, borderColor: '#0f9d4f', borderDash: [4,4], borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: true, position: 'bottom', labels: { font: { size: 10 }, color: '#6e6e73', boxWidth: 8, boxHeight: 8, usePointStyle: true } },
+        tooltip: { ...TT_LIGHT, displayColors: false,
+          callbacks: { label: ctx => ctx.dataset.type === 'line' ? `Target: ${ctx.raw}%` : (ctx.raw == null ? 'No data' : `Margin: ${ctx.raw}%`) }
+        }
+      },
+      scales: {
+        x: { ticks: { font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } },
+        y: { ticks: { callback: v => v + '%', font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } }
+      }
+    }
+  });
+
+  const laborLabels = chrono.map(w => new Date(w.fridayIso + 'T00:00:00Z').toLocaleDateString('en-US', UTC_DATE_OPTS));
+  const laborPctData = chrono.map(w => w.laborPct != null ? +w.laborPct.toFixed(1) : null);
+  const laborColors = laborPctData.map(v => v == null ? 'rgba(110,110,115,0.18)' : (v <= laborTarget ? '#0f9d4f' : v <= laborTarget + 5 ? '#c56900' : '#d93025'));
+  const targetSeries = laborLabels.map(() => laborTarget);
+  if (chartLaborPct) chartLaborPct.destroy();
+  chartLaborPct = new Chart($('chart-labor-pct'), {
+    data: {
+      labels: laborLabels,
+      datasets: [
+        { type: 'bar', label: 'Labor % (incl chef)', data: laborPctData, backgroundColor: laborColors, borderRadius: 4 },
+        { type: 'line', label: `Target ${laborTarget}%`, data: targetSeries, borderColor: '#0f9d4f', borderDash: [4,4], borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: true, position: 'bottom', labels: { font: { size: 10 }, color: '#6e6e73', boxWidth: 8, boxHeight: 8, usePointStyle: true } },
+        tooltip: { ...TT_LIGHT, displayColors: false,
+          callbacks: { label: ctx => ctx.dataset.type === 'line' ? `Target: ${ctx.raw}%` : (ctx.raw == null ? 'No labor logged' : `Labor: ${ctx.raw}%`) }
+        }
+      },
+      scales: {
+        x: { ticks: { font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } },
+        y: { beginAtZero: true, ticks: { callback: v => v + '%', font: { size: 10 }, color: '#6e6e73' }, grid: { color: '#e8e8ed' } }
+      }
+    }
+  });
+
+  const tableData = completed.map(w => {
+    const fri = new Date(w.fridayIso + 'T00:00:00Z');
+    const sun = new Date(fri); sun.setUTCDate(fri.getUTCDate() + 2);
+    const range = `${fri.toLocaleDateString('en-US', UTC_DATE_OPTS)} – ${sun.toLocaleDateString('en-US', UTC_DATE_OPTS)}`;
+    const acts = [...new Set(w.engagements.map(e => e.name).filter(Boolean))].join(', ');
+    const lp = w.laborPct;
+    const lpHtml = lp != null
+      ? gridjs.html(`<span class="stat-chip ${laborHealth(lp, laborTarget)}">${lp.toFixed(1)}%</span>`)
+      : gridjs.html('<span style="color:var(--text-3)">—</span>');
+    const mp = w.marginPct;
+    const mpHtml = mp != null
+      ? gridjs.html(`<span class="stat-chip ${marginHealth(mp, marginTarget)}">${mp.toFixed(0)}%</span>`)
+      : gridjs.html('<span style="color:var(--text-3)">—</span>');
+    return [
+      range, escapeHtml(acts), String(w.engagements.reduce((a,e)=>a+e.shows.length,0)),
+      fmtMoney(w.ticketRev), fmtMoney(w.fbRev), '-' + fmtMoney(w.foodCost),
+      w.fees ? '-' + fmtMoney(w.fees) : (w.knownFees ? '$0' : '—'),
+      w.knownLabor ? '-' + fmtMoney(w.labor) : '—',
+      '-' + fmtMoney(w.chef),
+      lpHtml,
+      '-' + fmtMoney(w.sound),
+      gridjs.html(`<strong style="color:${w.net>=0?'var(--good)':'var(--bad)'}">${fmtMoney(w.net)}</strong>`),
+      mpHtml
+    ];
+  });
+  const wkTable = $('weekend-table'); wkTable.innerHTML = '';
+  new gridjs.Grid({ columns: ['Weekend','Artists','Sets','Tickets','F&B','Food Cost','Artist Fee','Labor $','Chef','Labor %','Sound','Net','Margin'], data: tableData, sort: true, search: true, pagination: { limit: 20 } }).render(wkTable);
+}
+
+async function loadDigests() {
+  setStatus('Fetching daily digest emails…');
+  let pageToken = ''; let pages = 0; const seen = new Set(); const collected = [];
+  while (pages < MAX_PAGES) {
+    const args = { query: GMAIL_QUERY, pageSize: PAGE_SIZE };
+    if (pageToken) args.pageToken = pageToken;
+    let res; try { res = await window.cowork.callMcpTool('mcp__d6da4a71-6786-4f6c-9935-509c6a9021c6__search_threads', args); } catch (e) { throw new Error('Gmail: ' + (e.message || e)); }
+    const payload = res?.structuredContent ?? res?.content ?? res;
+    const obj = (typeof payload === 'string') ? safeJson(payload) : payload;
+    const threads = obj?.threads || [];
+    for (const t of threads) for (const m of (t.messages || [])) {
+      if (seen.has(m.id)) continue; seen.add(m.id);
+      const dateIso = (m.date || '').slice(0, 10);
+      const parsed = parseDigestSnippet(m.snippet, m.subject, dateIso);
+      if (parsed) collected.push(parsed);
+    }
+    pageToken = obj?.nextPageToken || ''; pages++;
+    if (!pageToken) break;
+    setStatus(`Fetched ${collected.length} emails…`);
+  }
+  const byDate = new Map();
+  for (const d of collected) { if (!d.dateIso) continue; const cur = byDate.get(d.dateIso); const score = (x) => ['netSales','totalCovers','discountPct','voids','hi'].filter(k => x[k] != null).length; if (!cur || score(d) > score(cur)) byDate.set(d.dateIso, d); }
+  return [...byDate.values()];
+}
+
+async function loadSheet() {
+  setStatus('Fetching weekly management dashboard…');
+  let res; try { res = await window.cowork.callMcpTool('mcp__7b9ba45a-1e3e-44e0-8313-26464fc99381__read_file_content', { fileId: SHEET_ID }); } catch (e) { return { error: e.message || String(e) }; }
+  const payload = res?.structuredContent ?? res?.content ?? res;
+  let text = '';
+  if (typeof payload === 'string') { const parsed = safeJson(payload); text = parsed?.fileContent ?? payload; }
+  else if (payload?.fileContent) text = payload.fileContent;
+  else if (Array.isArray(payload?.content)) text = payload.content.map(c => c.text || '').join('\n');
+  else text = JSON.stringify(payload, null, 2);
+  return { text };
+}
+
+async function loadBookings() {
+  setStatus('Fetching JFA Bookings calendar…');
+  const start = `${YEAR}-01-01T00:00:00Z`;
+  const endD = new Date(); endD.setMonth(endD.getMonth() + 6);
+  const end = endD.toISOString();
+  const all = [];
+  let pageToken = ''; let safety = 0;
+  while (safety++ < 8) {
+    const args = { calendarId: BOOKINGS_CAL, startTime: start, endTime: end, pageSize: 250, orderBy: 'startTime' };
+    if (pageToken) args.pageToken = pageToken;
+    let res; try { res = await window.cowork.callMcpTool('mcp__0d61dbbb-d81b-4015-8d63-91291b53d41a__list_events', args); } catch (e) { throw new Error('Calendar: ' + (e.message || e)); }
+    const payload = res?.structuredContent ?? res?.content ?? res;
+    const obj = (typeof payload === 'string') ? safeJson(payload) : payload;
+    const events = obj?.events || [];
+    all.push(...events);
+    pageToken = obj?.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  return parseBookings(all);
+}
+
+async function refresh() {
+  const btn = $('refresh-btn'); btn.disabled = true; setStatus('Refreshing…');
+  try {
+    const [digests, sheet, bookings] = await Promise.all([
+      loadDigests().catch(e => { console.error(e); return []; }),
+      loadSheet(),
+      loadBookings().catch(e => { console.error(e); return []; })
+    ]);
+    const blocks = renderSheet(sheet.text, sheet.error);
+    if (blocks) {
+      const parsed = parseEventsLog(blocks);
+      SHOWS = parsed.shows;
+      EXCLUDED_COUNT = parsed.excluded;
+    } else { SHOWS = []; EXCLUDED_COUNT = 0; }
+    BOOKINGS = bookings;
+    if (digests.length > 0) {
+      const latest = digests.slice().sort((a,b) => b.dateIso.localeCompare(a.dateIso))[0];
+      renderLatest(latest, digests, SHOWS); renderDigestCharts(digests); renderDigestTable(digests, SHOWS);
+    }
+    renderShows(SHOWS);
+    renderHealth();
+    const stamp = new Date().toLocaleString();
+    const sheetFeeRows = SHOWS.filter(s => s.musicianFee != null && s.musicianFee > 0).length;
+    const laborRows = SHOWS.filter(s => s.laborCost != null && s.laborCost > 0).length;
+    setStatus(`Updated ${stamp} • ${digests.length} digests • ${SHOWS.length} shows${EXCLUDED_COUNT ? ` (${EXCLUDED_COUNT} edu excluded)` : ''} • ${sheetFeeRows} fees • ${laborRows} labor`);
+  } catch (e) { console.error(e); setStatus('Error: ' + (e.message || e)); }
+  finally { btn.disabled = false; }
+}
+
+$('refresh-btn').addEventListener('click', refresh);
+const liveRecalc = () => { if (SHOWS.length) renderHealth(); };
+['food-cost-pct','sound-rate','chef-weekly','labor-target-pct','margin-target-pct'].forEach(id => {
+  $(id).addEventListener('change', liveRecalc);
+  $(id).addEventListener('input', liveRecalc);
+});
+
+if (window.cowork && typeof window.cowork.callMcpTool === 'function') {
+  refresh();
+} else {
+  setStatus('Cowork bridge not available');
+  $('sheet-content').innerHTML = '<div class="error-box">This artifact must be opened inside Cowork to fetch live data.</div>';
+}
+</script>
+</body>
+</html>
